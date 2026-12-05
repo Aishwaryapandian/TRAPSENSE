@@ -28,8 +28,7 @@ export function MonitoringDashboard({ backendInfo }) {
       }
 
       try {
-        // No decoyId filter: fetch total interactions
-        // across all decoy services.
+        // Get total interactions across all decoy services.
         const data = await getDecoyInteractions({ limit: 1 });
 
         if (active) {
@@ -90,6 +89,7 @@ export function MonitoringDashboard({ backendInfo }) {
 
         <div className="card">
           <div className="card-title">Primary HTTP Decoy Status</div>
+
           <div className="card-value">
             {decoyError
               ? 'Unavailable'
@@ -99,22 +99,22 @@ export function MonitoringDashboard({ backendInfo }) {
                   : 'Stopped'
                 : 'Checking...'}
           </div>
+
           <div className="card-foot">
             {decoyStatus
               ? `${decoyStatus.host}:${decoyStatus.port} | Local listener`
               : 'http-decoy-primary'}
           </div>
-        </div>
 
-        <div className="card">
-          <div className="card-title">Total Recorded Interactions</div>
-          <div className="card-value">
+          <div className="card-foot">
+            Total Recorded Interactions:{' '}
             {interactionError
               ? 'Unavailable'
               : interactionCount !== null
                 ? interactionCount
                 : 'Loading...'}
           </div>
+
           <div className="card-foot">
             All decoy services | Auto-refresh every 10 seconds
           </div>
