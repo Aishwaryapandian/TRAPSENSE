@@ -1,16 +1,16 @@
-"""Pydantic schemas for the Attacker Behavior Analysis subsystem."""
+
+"""Pydantic schemas for attacker behavior analysis."""
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class AttackerBehaviorProfileRead(BaseModel):
-    """Serialisation schema for a single attacker behavior profile."""
-
     id: int
     source_ip: str
+    decoy_id: str
     first_seen: datetime
     last_seen: datetime
     total_requests: int
@@ -27,8 +27,6 @@ class AttackerBehaviorProfileRead(BaseModel):
 
 
 class AttackerBehaviorProfileListResponse(BaseModel):
-    """Paginated list of attacker behavior profiles."""
-
     total: int
     items: List[AttackerBehaviorProfileRead]
     limit: int
@@ -36,8 +34,6 @@ class AttackerBehaviorProfileListResponse(BaseModel):
 
 
 class AnalysisRunResponse(BaseModel):
-    """Summary returned after triggering a full analysis run."""
-
     source_ips_processed: int
     profiles_created: int
     profiles_updated: int

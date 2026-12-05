@@ -1,13 +1,10 @@
-"""
-BehaviorAnalyzer — orchestrates behavior analysis of captured decoy interactions.
 
-Reads only real DecoyInteraction records from the database.
-Groups by source_ip, calls the classifier, and upserts AttackerBehaviorProfile rows.
+"""
+BehaviorAnalyzer — analyzes captured interactions separately for each decoy.
 """
 
 import logging
-from dataclasses import asdict
-from typing import List
+from typing import List, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,43 +17,64 @@ logger = logging.getLogger(__name__)
 
 
 class BehaviorAnalyzer:
-    """Analyzes real decoy interaction telemetry and stores attacker behavior profiles."""
+    """Creates one behavior profile per attacker IP and decoy."""
 
     async def get_distinct_ips(self, session: AsyncSession) -> List[str]:
-        """Return all source IPs that have at least one captured interaction."""
         result = await session.execute(
             select(DecoyInteraction.source_ip).distinct()
         )
         return list(result.scalars().all())
 
+    async def get_distinct_pairs(
+        self, session: AsyncSession
+    ) -> List[Tuple[str, str]]:
+        result = await session.execute(
+            select(
+                DecoyInteraction.source_ip,
+                DecoyInteraction.decoy_id,
+            ).distinct()
+        )
+        return [(ip, decoy_id) for ip, decoy_id in result.all()]
+
     async def analyze_source_ip(
-        self, source_ip: str, session: AsyncSession
+        self,
+        source_ip: str,
+        session: AsyncSession,
+        decoy_id: str | None = None,
     ) -> AttackerBehaviorProfile:
-        """
-        Analyze all interactions for a given source IP, classify behavior,
-        and upsert an AttackerBehaviorProfile record.
+        """Analyze one IP's interactions with one specific decoy."""
 
-        Parameters
-        ----------
-        source_ip : str
-            The source IP address to analyze.
-        session : AsyncSession
-            An active SQLAlchemy async session.
+        if decoy_id is None:
+            result = await session.execute(
+                select(DecoyInteraction.decoy_id)
+                .where(DecoyInteraction.source_ip == source_ip)
+                .distinct()
+            )
+            decoy_ids = list(result.scalars().all())
 
-        Returns
-        -------
-        AttackerBehaviorProfile
-            The created or updated profile record.
-        """
-        # Fetch all real interactions for this IP from the database
+            if len(decoy_ids) != 1:
+                raise ValueError(
+                    "A decoy_id is required when an IP has interactions "
+                    "with multiple decoys."
+                )
+
+            decoy_id = decoy_ids[0]
+
         result = await session.execute(
             select(DecoyInteraction)
-            .where(DecoyInteraction.source_ip == source_ip)
+            .where(
+                DecoyInteraction.source_ip == source_ip,
+                DecoyInteraction.decoy_id == decoy_id,
+            )
             .order_by(DecoyInteraction.timestamp)
         )
         rows = result.scalars().all()
 
-        # Convert ORM rows to plain dicts for the classifier
+        if not rows:
+            raise ValueError(
+                f"No interactions found for {source_ip} on {decoy_id}."
+            )
+
         interaction_dicts = [
             {
                 "requested_path": row.requested_path,
@@ -67,18 +85,21 @@ class BehaviorAnalyzer:
             for row in rows
         ]
 
-        # Run classification
         result_cls = classify_interactions(source_ip, interaction_dicts)
 
-        # Upsert AttackerBehaviorProfile (UPDATE if exists, INSERT if new)
         existing_result = await session.execute(
-            select(AttackerBehaviorProfile)
-            .where(AttackerBehaviorProfile.source_ip == source_ip)
+            select(AttackerBehaviorProfile).where(
+                AttackerBehaviorProfile.source_ip == source_ip,
+                AttackerBehaviorProfile.decoy_id == decoy_id,
+            )
         )
         profile = existing_result.scalar_one_or_none()
 
         if profile is None:
-            profile = AttackerBehaviorProfile(source_ip=source_ip)
+            profile = AttackerBehaviorProfile(
+                source_ip=source_ip,
+                decoy_id=decoy_id,
+            )
             session.add(profile)
 
         profile.first_seen = result_cls.first_seen
@@ -86,8 +107,12 @@ class BehaviorAnalyzer:
         profile.total_requests = result_cls.total_requests
         profile.unique_paths = result_cls.unique_paths
         profile.duration_seconds = result_cls.duration_seconds
-        profile.request_frequency_per_min = result_cls.request_frequency_per_min
-        profile.sensitive_path_attempts = result_cls.sensitive_path_attempts
+        profile.request_frequency_per_min = (
+            result_cls.request_frequency_per_min
+        )
+        profile.sensitive_path_attempts = (
+            result_cls.sensitive_path_attempts
+        )
         profile.repetition_ratio = result_cls.repetition_ratio
         profile.classified_categories = result_cls.classified_categories
         profile.classification_details = result_cls.classification_details
@@ -97,27 +122,24 @@ class BehaviorAnalyzer:
         return profile
 
     async def analyze_all(self, session: AsyncSession) -> dict:
-        """
-        Analyze all distinct source IPs that have captured interactions.
+        """Analyze every distinct attacker-IP and decoy combination."""
 
-        Returns a summary dict with counts of profiles created, updated,
-        and total source IPs processed.
-        """
-        ips = await self.get_distinct_ips(session)
-
+        pairs = await self.get_distinct_pairs(session)
         created = 0
         updated = 0
 
-        for ip in ips:
-            # Check if profile already exists before analysis to track create vs update
+        for source_ip, decoy_id in pairs:
             existing_result = await session.execute(
-                select(AttackerBehaviorProfile).where(
-                    AttackerBehaviorProfile.source_ip == ip
+                select(AttackerBehaviorProfile.id).where(
+                    AttackerBehaviorProfile.source_ip == source_ip,
+                    AttackerBehaviorProfile.decoy_id == decoy_id,
                 )
             )
             existed = existing_result.scalar_one_or_none() is not None
 
-            await self.analyze_source_ip(ip, session)
+            await self.analyze_source_ip(
+                source_ip, session, decoy_id=decoy_id
+            )
 
             if existed:
                 updated += 1
@@ -125,18 +147,12 @@ class BehaviorAnalyzer:
                 created += 1
 
         await session.commit()
-        logger.info(
-            "analyze_all completed: %d IPs processed, %d profiles created, %d updated",
-            len(ips),
-            created,
-            updated,
-        )
+
         return {
-            "source_ips_processed": len(ips),
+            "source_ips_processed": len({ip for ip, _ in pairs}),
             "profiles_created": created,
             "profiles_updated": updated,
         }
 
 
-# Module-level singleton
 behavior_analyzer = BehaviorAnalyzer()

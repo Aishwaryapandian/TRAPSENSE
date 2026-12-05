@@ -4,43 +4,52 @@ import { apiClient } from '../../api/client';
 
 export function ScoringModule() {
   const [profiles, setProfiles] = useState([]);
-  const [selectedIp, setSelectedIp] = useState('');
+  const [selectedProfileKey, setSelectedProfileKey] = useState('');
   const [result, setResult] = useState(null);
   const [profilesLoading, setProfilesLoading] = useState(true);
   const [scoreLoading, setScoreLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const getProfileKey = (profile) =>
+    `${profile.source_ip}::${profile.decoy_id || 'legacy-mixed'}`;
 
   async function loadProfiles() {
     setProfilesLoading(true);
     setError('');
 
     try {
-      const data = await apiClient('/api/v1/analysis/profiles?limit=500');
+      const data = await apiClient(
+        '/api/v1/analysis/profiles?limit=500'
+      );
+
       const items = data.items || [];
 
       setProfiles(items);
 
       if (items.length === 0) {
-        setSelectedIp('');
+        setSelectedProfileKey('');
         setResult(null);
       } else {
-        setSelectedIp((currentIp) =>
-          items.some((profile) => profile.source_ip === currentIp)
-            ? currentIp
-            : items[0].source_ip
+        setSelectedProfileKey((currentKey) =>
+          items.some(
+            (profile) => getProfileKey(profile) === currentKey
+          )
+            ? currentKey
+            : getProfileKey(items[0])
         );
       }
     } catch (err) {
       setError(err.message || 'Unable to load attacker profiles.');
       setProfiles([]);
+      setSelectedProfileKey('');
       setResult(null);
     } finally {
       setProfilesLoading(false);
     }
   }
 
-  async function loadScore(sourceIp) {
-    if (!sourceIp) {
+  async function loadScore(profile) {
+    if (!profile) {
       setResult(null);
       return;
     }
@@ -49,10 +58,14 @@ export function ScoringModule() {
     setError('');
     setResult(null);
 
+    const sourceIp = profile.source_ip;
+    const decoyId = profile.decoy_id || 'legacy-mixed';
+
     try {
       const data = await apiClient(
-        `/api/v1/scoring/profiles/${encodeURIComponent(sourceIp)}`
+        `/api/v1/scoring/profiles/${encodeURIComponent(sourceIp)}?decoy_id=${encodeURIComponent(decoyId)}`
       );
+
       setResult(data);
     } catch (err) {
       setError(err.message || 'Could not load engagement score.');
@@ -65,11 +78,15 @@ export function ScoringModule() {
     loadProfiles();
   }, []);
 
+  const selectedProfile = profiles.find(
+    (profile) => getProfileKey(profile) === selectedProfileKey
+  );
+
   useEffect(() => {
-    if (!profilesLoading && selectedIp) {
-      loadScore(selectedIp);
+    if (!profilesLoading && selectedProfile) {
+      loadScore(selectedProfile);
     }
-  }, [selectedIp, profilesLoading]);
+  }, [selectedProfileKey, profilesLoading]);
 
   const formatLabel = (name) =>
     name.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
@@ -105,15 +122,23 @@ export function ScoringModule() {
 
         {!profilesLoading && profiles.length > 0 && (
           <>
-            <label htmlFor="scoring-source-ip">Attacker Source IP</label>
+            <label htmlFor="scoring-profile">Attacker / Decoy Profile</label>
+
             <select
-              id="scoring-source-ip"
-              value={selectedIp}
-              onChange={(event) => setSelectedIp(event.target.value)}
+              id="scoring-profile"
+              value={selectedProfileKey}
+              onChange={(event) =>
+                setSelectedProfileKey(event.target.value)
+              }
             >
               {profiles.map((profile) => (
-                <option key={profile.source_ip} value={profile.source_ip}>
-                  {profile.source_ip} — {profile.total_requests} requests
+                <option
+                  key={getProfileKey(profile)}
+                  value={getProfileKey(profile)}
+                >
+                  {profile.source_ip} — {profile.decoy_id || 'legacy-mixed'}
+                  {' — '}
+                  {profile.total_requests} requests
                 </option>
               ))}
             </select>
@@ -149,6 +174,10 @@ export function ScoringModule() {
 
           <p>
             <strong>Source IP:</strong> {result.source_ip}
+          </p>
+
+          <p>
+            <strong>Decoy ID:</strong> {result.decoy_id}
           </p>
         </div>
       )}

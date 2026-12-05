@@ -1,7 +1,9 @@
 
-"""API endpoints for deception engagement scoring."""
+"""API endpoints for decoy engagement scoring."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,21 +18,34 @@ router = APIRouter(prefix="/scoring", tags=["Deception Scoring"])
 @router.get("/profiles/{source_ip}", response_model=ScoringResponse)
 async def score_profile(
     source_ip: str,
+    decoy_id: Optional[str] = Query(None),
     session: AsyncSession = Depends(get_db_session),
 ):
-    """Calculate a decoy engagement score for an analyzed source IP."""
-    result = await session.execute(
-        select(AttackerBehaviorProfile).where(
-            AttackerBehaviorProfile.source_ip == source_ip
-        )
+    query = select(AttackerBehaviorProfile).where(
+        AttackerBehaviorProfile.source_ip == source_ip
     )
-    profile = result.scalar_one_or_none()
 
-    if profile is None:
+    if decoy_id:
+        query = query.where(
+            AttackerBehaviorProfile.decoy_id == decoy_id
+        )
+
+    result = await session.execute(query)
+    profiles = result.scalars().all()
+
+    if not profiles:
         raise HTTPException(
             status_code=404,
-            detail=f"No behavior profile found for source IP: {source_ip}",
+            detail="Attacker behavior profile not found.",
         )
+
+    if len(profiles) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="This IP has profiles for multiple decoys. Provide decoy_id.",
+        )
+
+    profile = profiles[0]
 
     score_result = calculate_effectiveness_score(
         total_requests=profile.total_requests,
@@ -42,5 +57,6 @@ async def score_profile(
 
     return ScoringResponse(
         source_ip=profile.source_ip,
+        decoy_id=profile.decoy_id,
         **score_result,
     )

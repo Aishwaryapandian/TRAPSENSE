@@ -130,7 +130,8 @@ class HTTPDecoyServer:
         return categories
 
     async def _get_engagement_score(self, source_ip: str) -> float:
-        """Retrieve the engagement score for an analyzed source IP."""
+        """Get the engagement score for this IP on this decoy."""
+
         session_maker = get_session_maker()
 
         if session_maker is None:
@@ -140,7 +141,8 @@ class HTTPDecoyServer:
             async with session_maker() as session:
                 result = await session.execute(
                     select(AttackerBehaviorProfile).where(
-                        AttackerBehaviorProfile.source_ip == source_ip
+                        AttackerBehaviorProfile.source_ip == source_ip,
+                        AttackerBehaviorProfile.decoy_id == self.decoy_id,
                     )
                 )
                 profile = result.scalar_one_or_none()
@@ -160,8 +162,9 @@ class HTTPDecoyServer:
 
         except Exception as exc:
             logger.warning(
-                "Engagement score lookup failed for %s: %s",
+                "Engagement score lookup failed for %s on %s: %s",
                 source_ip,
+                self.decoy_id,
                 exc,
             )
             return 0.0
@@ -170,7 +173,7 @@ class HTTPDecoyServer:
         self,
         source_ip: str,
     ) -> tuple[list[str], float]:
-        """Analyze stored interactions and calculate the attacker's score."""
+        """Analyze this IP's interactions with this specific decoy."""
 
         if source_ip in ("127.0.0.1", "::1", "localhost"):
             logger.info(
@@ -190,6 +193,7 @@ class HTTPDecoyServer:
                 profile = await behavior_analyzer.analyze_source_ip(
                     source_ip,
                     session,
+                    decoy_id=self.decoy_id,
                 )
 
                 await session.commit()
@@ -207,8 +211,10 @@ class HTTPDecoyServer:
                 score = float(score_result["score"])
 
                 logger.info(
-                    "[BEHAVIOR-ANALYSIS] IP=%s categories=%s score=%.2f",
+                    "[BEHAVIOR-ANALYSIS] IP=%s decoy=%s "
+                    "categories=%s score=%.2f",
                     source_ip,
+                    self.decoy_id,
                     categories,
                     score,
                 )
@@ -217,8 +223,9 @@ class HTTPDecoyServer:
 
         except Exception as exc:
             logger.error(
-                "Attacker analysis failed for %s: %s",
+                "Attacker analysis failed for %s on %s: %s",
                 source_ip,
+                self.decoy_id,
                 exc,
             )
             return [], 0.0
@@ -228,7 +235,8 @@ class HTTPDecoyServer:
         record: Dict[str, Any],
         response_status: int,
     ) -> None:
-        """Keep the database response status synchronized with the actual response."""
+        """Synchronize the stored response status with the actual response."""
+
         session_maker = get_session_maker()
 
         if session_maker is None:
@@ -332,7 +340,6 @@ class HTTPDecoyServer:
 
         is_production = settings.ENVIRONMENT.lower() == "production"
 
-        # Remove sensitive headers in every environment.
         sensitive_headers = {
             "authorization",
             "cookie",
@@ -346,8 +353,6 @@ class HTTPDecoyServer:
             if key not in sensitive_headers
         }
 
-        # Local tests/lab retain the original capture behaviour.
-        # Production never stores raw query strings or body contents.
         body_preview = None
 
         if not is_production and body_chunks:
@@ -470,6 +475,7 @@ class HTTPDecoyServer:
 
     async def _persist_interaction(self, record: Dict[str, Any]) -> None:
         """Persist a captured interaction in the database."""
+
         session_maker = get_session_maker()
 
         if not session_maker:

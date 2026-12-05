@@ -308,7 +308,7 @@ async def test_remote_attacker_triggers_live_behavior_analysis(monkeypatch):
     simulated_ip = "203.0.113.77"
     analyzer_calls = []
 
-    async def fake_analyze_source_ip(source_ip, session):
+    async def fake_analyze_source_ip(source_ip, session, decoy_id=None):
         analyzer_calls.append(source_ip)
 
         return SimpleNamespace(
@@ -369,17 +369,13 @@ async def test_remote_attacker_triggers_live_behavior_analysis(monkeypatch):
         send,
     )
 
-    # Verify the remote IP reaches the behavior analyzer.
     assert analyzer_calls == [simulated_ip]
-
-    # Verify the interaction is recorded.
     assert decoy.interaction_count == 1
 
     record = list(decoy._recent_interactions)[0]
     assert record["source_ip"] == simulated_ip
     assert record["requested_path"] == "/dashboard"
 
-    # Verify that an HTTP response was generated.
     response_start = next(
         message
         for message in sent_messages
@@ -398,7 +394,6 @@ async def test_remote_attacker_triggers_live_behavior_analysis(monkeypatch):
         response_body_message["body"].decode("utf-8")
     )
 
-    # Verify the adaptive gateway response.
     assert isinstance(response_data, dict)
     assert response_data["status"] == "ok"
     assert response_data["service"] == "gateway"
