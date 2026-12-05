@@ -17,34 +17,42 @@ class Settings(BaseSettings):
     BACKEND_HOST: str = "127.0.0.1"
     BACKEND_PORT: int = 8000
 
+    # Admin authentication
+    ADMIN_USERNAME: str = ""
+    ADMIN_PASSWORD_HASH: str = ""
+    SESSION_SECRET: str = ""
+
     # CORS configuration
-    ALLOWED_ORIGINS: Union[str, List[str]] = "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173"
+    ALLOWED_ORIGINS: Union[str, List[str]] = (
+        "http://localhost:3000,http://localhost:5173,"
+        "http://127.0.0.1:3000,http://127.0.0.1:5173"
+    )
 
     # Database configuration
     DATABASE_URL: str = "sqlite+aiosqlite:///./trapsense.db"
 
     # HTTP Decoy Service Configuration
-    # Safe, local-only default
     DECOY_DEFAULT_HOST: str = "127.0.0.1"
     DECOY_DEFAULT_PORT: int = 8080
     DECOY_DEFAULT_NAME: str = "http-decoy-primary"
     DECOY_AUTO_START: bool = False
 
-    # VirtualBox host-only access (disabled by default)
+    # VirtualBox host-only access
     DECOY_LAB_MODE: bool = False
     DECOY_ALLOW_ALL_INTERFACES: bool = False
 
     @property
     def cors_origins(self) -> List[str]:
-        """Return allowed CORS origins as a list of strings."""
         if isinstance(self.ALLOWED_ORIGINS, list):
             return self.ALLOWED_ORIGINS
+
         if isinstance(self.ALLOWED_ORIGINS, str):
             return [
                 origin.strip()
                 for origin in self.ALLOWED_ORIGINS.split(",")
                 if origin.strip()
             ]
+
         return []
 
     model_config = SettingsConfigDict(

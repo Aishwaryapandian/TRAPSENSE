@@ -1,6 +1,11 @@
+
+import secrets
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.sessions import SessionMiddleware
+
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.router import api_router
 from app.core.config import settings
@@ -11,16 +16,19 @@ from app.services.decoys.manager import decoy_manager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application lifespan context manager for startup and shutdown hooks."""
-    logger.info("Initializing TRAPSENSE backend services [environment: %s]", settings.ENVIRONMENT)
+    logger.info(
+        "Initializing TRAPSENSE backend services [environment: %s]",
+        settings.ENVIRONMENT,
+    )
 
-    # Initialize database tables
     try:
         await init_db()
     except Exception as exc:
         logger.warning("Database schema initialization deferred or failed: %s", exc)
 
-    logger.info("Deception subsystems registered: decoys, logging, analysis, scoring, adaptive")
+    logger.info(
+        "Deception subsystems registered: decoys, logging, analysis, scoring, adaptive"
+    )
 
     if settings.DECOY_AUTO_START:
         try:
@@ -35,7 +43,11 @@ async def lifespan(app: FastAPI):
 
 
 def create_application() -> FastAPI:
-    """Create and configure the FastAPI application instance."""
+    if settings.ENVIRONMENT == "production" and not settings.SESSION_SECRET:
+        raise RuntimeError("SESSION_SECRET must be configured in production.")
+
+    session_secret = settings.SESSION_SECRET or secrets.token_urlsafe(48)
+
     app = FastAPI(
         title=settings.PROJECT_NAME,
         description=settings.DESCRIPTION,
@@ -46,22 +58,28 @@ def create_application() -> FastAPI:
         openapi_url="/openapi.json",
     )
 
-    # CORS Middleware configuration
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=session_secret,
+        session_cookie="trapsense_session",
+        max_age=28800,
+        same_site="lax",
+        https_only=settings.ENVIRONMENT == "production",
+    )
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
     )
 
-    # Include root health check and versioned API router
     app.include_router(health_router, prefix="", tags=["Root Health"])
     app.include_router(api_router, prefix=settings.API_V1_STR)
 
     @app.get("/", tags=["Root"])
     async def root():
-        """Root endpoint describing project and API documentation links."""
         return {
             "project": settings.PROJECT_NAME,
             "title": settings.DESCRIPTION,

@@ -65,3 +65,4 @@ logs/
 backend/app/services/decoys/http_decoy.py.phase4_preintegration
 backend/app/services/decoys/http_decoy.py.phase4backup
 backend/app/services/decoys/http_decoy.py.phase5backup
+security_backup/

@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import {
   LayoutDashboard,
@@ -7,24 +8,32 @@ import {
   Award,
   Cpu,
   RefreshCw,
+  LogOut,
 } from 'lucide-react';
+
 import { Header } from './components/common/Header';
+import { Login } from './components/common/Login';
 import { getBackendHealth } from './api/health';
+import { checkAdminSession, logoutAdmin } from './api/auth';
+
 import { MonitoringDashboard } from './modules/dashboard';
 import { DecoysModule } from './modules/decoys';
 import { LogsModule } from './modules/logs';
 import { AnalysisModule } from './modules/analysis';
 import { ScoringModule } from './modules/scoring';
 import { AdaptiveModule } from './modules/adaptive';
+
 import './App.css';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [backendStatus, setBackendStatus] = useState('loading');
   const [backendInfo, setBackendInfo] = useState(null);
+  const [admin, setAdmin] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [logoutLoading, setLogoutLoading] = useState(false);
 
   const checkStatus = async () => {
-    setBackendStatus('loading');
     try {
       const data = await getBackendHealth();
       setBackendStatus(data.status === 'ok' ? 'online' : 'error');
@@ -37,9 +46,48 @@ export default function App() {
 
   useEffect(() => {
     checkStatus();
+
     const interval = setInterval(checkStatus, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    checkAdminSession()
+      .then((data) => {
+        if (active) setAdmin(data.username);
+      })
+      .catch(() => {
+        if (active) setAdmin(null);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogin = (username) => {
+    setAdmin(username);
+    setActiveTab('dashboard');
+  };
+
+  const handleLogout = async () => {
+    setLogoutLoading(true);
+
+    try {
+      await logoutAdmin();
+    } catch (error) {
+      console.error('Logout request failed:', error);
+    } finally {
+      setAdmin(null);
+      setActiveTab('dashboard');
+      setLogoutLoading(false);
+    }
+  };
 
   const renderModule = () => {
     switch (activeTab) {
@@ -69,6 +117,14 @@ export default function App() {
     { id: 'adaptive', label: 'Adaptive Deception', icon: Cpu },
   ];
 
+  if (authLoading) {
+    return <div className="auth-loading">Checking admin session...</div>;
+  }
+
+  if (!admin) {
+    return <Login onLogin={handleLogin} />;
+  }
+
   return (
     <div className="app-layout">
       <Header backendStatus={backendStatus} />
@@ -76,9 +132,11 @@ export default function App() {
       <div className="main-body">
         <aside className="sidebar">
           <div className="nav-section-title">Deception System</div>
+
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+
             return (
               <button
                 key={item.id}
@@ -91,14 +149,25 @@ export default function App() {
             );
           })}
 
-          <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
+          <div className="sidebar-account">
+            <span>Logged in as: {admin}</span>
+
             <button
               className="nav-item"
               onClick={checkStatus}
-              title="Re-check backend API connectivity"
+              title="Refresh backend connection"
             >
               <RefreshCw size={16} />
               <span>Refresh Health</span>
+            </button>
+
+            <button
+              className="nav-item logout-item"
+              onClick={handleLogout}
+              disabled={logoutLoading}
+            >
+              <LogOut size={16} />
+              <span>{logoutLoading ? 'Signing out...' : 'Logout'}</span>
             </button>
           </div>
         </aside>
@@ -107,7 +176,7 @@ export default function App() {
       </div>
 
       <footer className="footer">
-        TRAPSENSE &mdash; Adaptive Cyber Deception with Attacker Behavior & Effectiveness Scoring
+        TRAPSENSE — Adaptive Cyber Deception with Attacker Behavior & Effectiveness Scoring
       </footer>
     </div>
   );
