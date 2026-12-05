@@ -1,163 +1,155 @@
 # TRAPSENSE
+
 ### Adaptive Cyber Deception System with Attacker Behavior Analysis and Engagement Scoring
 
-<p align="center">
-  <strong>A Defensive Cybersecurity Project</strong>
-</p>
-
-<p align="center">
-  <a href="https://trapsense-dashboard.onrender.com/">Live Dashboard</a> |
-  <a href="https://trapsense-backend.onrender.com/docs">API Documentation</a> |
-  <a href="https://github.com/Aishwaryapandian/TRAPSENSE">GitHub Repository</a>
-</p>
-
 ---
 
-## 1. Live Application
+## Overview
 
-TRAPSENSE is deployed and accessible online.
+TRAPSENSE is a defensive cybersecurity system designed to monitor suspicious HTTP activity through an isolated decoy service.
 
-| Component | Link |
+The system captures incoming HTTP requests, generates synthetic responses, records interaction data, classifies observed attacker behavior using rule-based analysis, and calculates engagement scores based on interaction patterns.
+
+A web-based dashboard provides centralized visibility into captured interactions, attacker behavior profiles, engagement scores, and adaptive response previews.
+
+## Live Deployment
+
+| Component | URL |
 |---|---|
-| **Live Dashboard** | https://trapsense-dashboard.onrender.com/ |
+| Dashboard | https://trapsense-dashboard.onrender.com/ |
 | Backend API | https://trapsense-backend.onrender.com/ |
 | API Documentation | https://trapsense-backend.onrender.com/docs |
-| Backend Health Check | https://trapsense-backend.onrender.com/api/v1/health |
+| Health Check | https://trapsense-backend.onrender.com/api/v1/health |
 
-**No local installation is required to access the deployed dashboard.**
+**Deployment:** Render
 
----
+The application uses a deployed frontend and backend with PostgreSQL persistence.
 
-## 2. Project Overview
+*Note: Render free-tier services may take some time to respond after periods of inactivity.*
 
-TRAPSENSE is an adaptive cyber deception system designed to monitor suspicious HTTP interactions through a simulated web environment.
+## Features
 
-The system acts as a defensive HTTP decoy that captures incoming requests, records interaction details, generates synthetic responses, and analyzes attacker behavior.
+### 1. HTTP Decoy Service
 
-It uses rule-based behavioral analysis and an engagement scoring mechanism to evaluate observed interaction patterns.
+- Provides an isolated HTTP decoy endpoint.
+- Captures incoming HTTP requests.
+- Records request metadata, including source IP, HTTP method, requested path, user agent and response status.
+- Generates synthetic responses without executing attacker-supplied commands.
+- Supports controlled decoy interaction monitoring.
 
-The dashboard provides a centralized interface for monitoring decoy activity, viewing interaction logs, analyzing attacker behavior, and examining engagement scores.
+### 2. Dynamic Synthetic Asset Generation
 
----
-
-## 3. Objectives
-
-- Develop a simulated HTTP decoy environment for defensive cybersecurity monitoring.
-- Capture and store incoming HTTP interactions.
-- Generate synthetic responses for commonly probed web resources.
-- Identify suspicious behavior through rule-based analysis.
-- Classify attacker activity based on observed request patterns.
-- Calculate engagement scores using interaction characteristics.
-- Provide a dashboard for monitoring and analyzing collected telemetry.
-- Explore adaptive deception response strategies.
-
----
-
-## 4. Key Features
-
-### 4.1 HTTP Decoy Service
-- Simulates a web service for monitoring suspicious HTTP requests.
-- Captures request methods, paths, source IP addresses, and other metadata.
-- Records individual interactions for further analysis.
-
-### 4.2 Dynamic Fake Asset Responses
-Generates synthetic responses for commonly targeted resources.
+Generates predefined synthetic responses for commonly requested resources.
 
 | Requested Resource | Synthetic Response |
 |---|---|
-| `/admin` | Fake administration dashboard |
-| `/login` | Fake login portal |
-| `/products` | Fake product database |
-| `/users` | Fake user database |
-| `/orders` | Fake orders database |
-| `/reports` | Fake reports dashboard |
-| `/.env` | Fake configuration information |
-| `/config.php` | Fake configuration information |
-| `/backup.sql` | Fake database backup |
-| `/uploads` | Fake file listing |
+| `/admin` | Admin dashboard |
+| `/login` | Login portal |
+| `/products` | Product information |
+| `/users` | User information |
+| `/orders` | Order information |
+| `/reports` | Reports resource |
+| `/.env` | Synthetic configuration |
+| `/config.php` | Configuration response |
+| `/backup.sql` | Synthetic backup response |
+| `/uploads` | Upload resource |
 
-These responses contain synthetic demonstration data and do not expose real credentials, files, or sensitive information.
+Unknown paths are handled through the configured fallback response mechanism.
 
-### 4.3 Activity Logging
-- Stores each captured interaction separately.
-- Displays request details through the dashboard.
-- Maintains interaction records for behavioral analysis.
+### 3. Interaction Logging
 
-### 4.4 Attacker Behavior Analysis
-Uses rule-based logic to analyze observed interactions and identify behavioral patterns such as:
+- Stores each captured HTTP request as a separate interaction record.
+- Maintains request timestamps and source information.
+- Records requested paths, methods, user agents and response status codes.
+- Provides interaction history through the dashboard.
+
+### 4. Attacker Behavior Analysis
+
+Uses rule-based analysis to derive behavioral profiles from recorded interactions.
+
+The analysis considers:
+
+- Total request volume
+- Unique paths accessed
+- Interaction duration
+- Request frequency
+- Sensitive-path access
+- Repeated probing activity
+
+Detected behavior categories include:
 
 - Reconnaissance
 - Credential Discovery
 - Sensitive File Discovery
 - Repeated Probing
-- Web Enumeration
 
-Behavior profiles are derived from stored interaction records and grouped by attacker source IP and decoy.
+### 5. Engagement Scoring
 
-### 4.5 Engagement Scoring
-Calculates an engagement score using factors such as:
+Calculates a numerical engagement score based on observed interaction characteristics.
 
-- Request volume
-- Path exploration
-- Sensitive path probes
-- Interaction duration
-- Repeated probing
+The score breakdown includes:
 
-The score represents observed interaction and engagement characteristics. It does not independently prove that an attacker was successfully deceived.
+- Request Volume
+- Path Exploration
+- Sensitive Path Probes
+- Interaction Duration
+- Repeated Probing
 
-### 4.6 Adaptive Deception
-Includes an adaptive response engine and a preview interface to examine response selection based on behavioral categories and engagement scores.
+Scores are presented on a 0–100 scale through the dashboard.
 
-The adaptive preview functionality is implemented. Fully automatic profile-driven response selection during live interactions remains an area for further validation.
+The score represents observed decoy engagement and does not establish proof of successful deception.
 
-### 4.7 Monitoring Dashboard
-The dashboard provides access to:
+### 6. Adaptive Deception
 
-- Decoy monitoring
-- Activity logging
-- Attacker behavior analysis
-- Engagement scoring
-- Adaptive deception preview
+Provides an adaptive response preview using selected behavior categories and engagement scores.
 
----
+The preview identifies a predefined response profile and displays its corresponding synthetic response.
 
-## 5. System Architecture
+The current implementation provides response preview functionality; it does not establish fully automatic profile-driven response selection for every live interaction.
+
+### 7. Monitoring Dashboard
+
+Provides a centralized interface for:
+
+- Backend health monitoring
+- Decoy service status
+- Captured interaction logs
+- Attacker behavior profiles
+- Engagement score analysis
+- Adaptive response previews
+
+## System Architecture
 
 ```text
              Incoming HTTP Requests
-                      |
-                      v
+                       |
+                       v
               HTTP Decoy Service
-                      |
-                      v
-             Request Capture Layer
-                      |
-                      v
-             Dynamic Fake Responses
-                      |
-                      v
+                       |
+                       v
+           Dynamic Synthetic Responses
+                       |
+                       v
               Interaction Logging
-                      |
-                      v
-                PostgreSQL
-                      |
-          +-----------+-----------+
-          |                       |
-          v                       v
-   Behavior Analysis       Engagement Scoring
-          |                       |
-          +-----------+-----------+
-                      |
-                      v
-              Monitoring Dashboard
-                      |
-                      v
+                       |
+                       v
+                 PostgreSQL
+                       |
+             +---------+---------+
+             |                   |
+             v                   v
+      Behavior Analysis    Engagement Scoring
+             |                   |
+             +---------+---------+
+                       |
+                       v
              Adaptive Response Preview
+                       |
+                       v
+                React Dashboard
 ```
 
----
-
-## 6. Technology Stack
+## Technology Stack
 
 | Component | Technology |
 |---|---|
@@ -166,50 +158,28 @@ The dashboard provides access to:
 | Database | PostgreSQL |
 | ORM | SQLAlchemy |
 | API Communication | REST API |
-| Testing | Pytest |
-| Containerization | Docker, Docker Compose |
 | Deployment | Render |
+| Containerization | Docker, Docker Compose |
+| Testing | Pytest |
 | Security Testing | Kali Linux, cURL |
 
----
+## Database Design
 
-## 7. Database Design
+TRAPSENSE uses PostgreSQL to persist captured interactions and derived attacker behavior profiles.
 
-TRAPSENSE uses PostgreSQL to store interaction records and derived attacker behavior profiles.
+### Main Tables
 
-### Table: `decoy_interactions`
+**`decoy_interactions`**
 
-Stores individual HTTP interaction records.
+Stores individual HTTP interaction records, including request metadata, source information, timestamps and response details.
 
-Important information includes:
-- Interaction ID
-- Source IP address
-- Request method
-- Requested path
-- HTTP status code
-- Request metadata
-- Timestamp
-- Decoy identifier
+**`attacker_behavior_profiles`**
 
-### Table: `attacker_behavior_profiles`
+Stores behavior profiles derived from recorded interactions, including behavioral metrics and detected categories.
 
-Stores behavioral profiles derived from captured interaction records.
+Each interaction is stored separately, while behavior profiles are generated through rule-based analysis of the recorded data.
 
-Important information includes:
-- Source IP address
-- Decoy identifier
-- Total request count
-- Unique paths
-- Sensitive path count
-- Behavioral categories
-- Engagement score
-- Profile information
-
-**Relationship:** Multiple interaction records contribute to the behavioral profile associated with an attacker and a decoy.
-
----
-
-## 8. Project Structure
+## Repository Structure
 
 ```text
 TRAPSENSE/
@@ -222,178 +192,106 @@ TRAPSENSE/
 │   │   ├── schemas/
 │   │   └── services/
 │   │       └── decoys/
-│   │           ├── adaptive_engine.py
-│   │           ├── dynamic_fake_assets.py
-│   │           ├── http_decoy.py
-│   │           └── manager.py
-│   │
 │   ├── tests/
-│   ├── requirements.txt
-│   └── Dockerfile
+│   └── requirements.txt
 │
 ├── frontend/
 │   ├── src/
 │   ├── public/
-│   ├── package.json
-│   └── Dockerfile
+│   └── package.json
 │
 ├── docker-compose.yml
-├── .gitignore
-├── .env.example
-└── README.md
+├── README.md
+└── .gitignore
 ```
 
----
+## Testing and Validation
 
-## 9. Deployment and Local Development
+The backend implementation was tested using Pytest.
 
-### Live Deployment
+**Test result: 49 passed**
+
+### Validation Activities
+
+| Test Area | Validation |
+|---|---|
+| Decoy Service | HTTP request handling and service lifecycle |
+| Interaction Logging | Request metadata persistence |
+| Behavior Analysis | Rule-based profile generation |
+| Engagement Scoring | Score calculation and breakdown |
+| Synthetic Assets | Predefined resource response generation |
+| API | Endpoint and integration testing |
+| Deployment | Live backend health and API checks |
+| External Testing | HTTP requests using Kali Linux and cURL |
+
+### Test Command
+
+```bash
+python -m pytest backend/tests -q
+```
+
+## Deployment
 
 TRAPSENSE is deployed using Render.
 
-To use the deployed project, open:
+- Frontend dashboard hosted on Render.
+- FastAPI backend hosted on Render.
+- PostgreSQL used for persistent storage.
+- Backend API exposed through the deployed service URL.
 
-**https://trapsense-dashboard.onrender.com/**
+## Optional: Run Locally Using Docker
 
-The frontend communicates with the deployed backend API.
+### Prerequisites
 
-**Note:** On Render's free service tier, services may become inactive after periods without requests. The first request after inactivity may take additional time while the service starts.
-
-### Optional: Run Locally Using Docker
-
-Local installation is only necessary for developers who want to run their own instance. It is not required to access the deployed application.
-
-**Prerequisites:**
-- Docker Desktop
 - Git
+- Docker Desktop
+- Docker Compose
 
-**Step 1: Clone the repository**
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Aishwaryapandian/TRAPSENSE.git
 cd TRAPSENSE
 ```
 
-**Step 2: Configure environment variables**
-
-Create the required environment configuration files using the provided `.env.example` files and configure the database connection and application settings.
-
-**Step 3: Build and start the containers**
+### 2. Start the containers
 
 ```bash
 docker compose up --build -d
 ```
 
-**Step 4: Check running containers**
+### 3. Access the application
 
-```bash
-docker compose ps
-```
+| Component | Local URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend | http://localhost:8000 |
+| API Documentation | http://localhost:8000/docs |
 
-**Step 5: Access the local application**
-
-- Frontend: http://localhost:5173/
-- Backend API: http://localhost:8000/
-- API Documentation: http://localhost:8000/docs
-
-**Stop the containers:**
+### 4. Stop the containers
 
 ```bash
 docker compose down
 ```
 
----
+## Security Considerations
 
-## 10. Testing and Validation
+TRAPSENSE is designed as a defensive monitoring and cyber deception system.
 
-The project has been tested using automated backend tests and practical HTTP requests from Kali Linux.
+- Captured requests are processed as interaction data.
+- Synthetic responses are used instead of executing attacker-supplied commands.
+- Request body capture is restricted by configured size limits.
+- Decoy service access is controlled through configured host and network restrictions in lab mode.
+- The system is intended for controlled security monitoring and experimentation.
 
-### Automated Testing
+Public deployments should use appropriate authentication, authorization, access restrictions and secure configuration for management interfaces.
 
-```bash
-python -m pytest backend/tests -q
-```
+## Future Development
 
-**Test result:** 49 tests passed.
-
-### Practical HTTP Testing
-
-The deployed backend was tested using cURL commands.
-
-```bash
-curl -i https://trapsense-backend.onrender.com/decoy/admin
-```
-
-```bash
-curl -i https://trapsense-backend.onrender.com/decoy/login
-```
-
-```bash
-curl -i https://trapsense-backend.onrender.com/decoy/config.php
-```
-
-```bash
-curl -i https://trapsense-backend.onrender.com/decoy/dashboard
-```
-
-### Verified Results
-
-| Test | Observed Result |
-|---|---|
-| Fake admin resource | HTTP 200 |
-| Fake login resource | HTTP 200 |
-| Fake configuration resource | HTTP 200 |
-| Unmapped dashboard resource | HTTP 404 |
-| Interaction logging | Verified |
-| Attacker behavior analysis | Verified |
-| Engagement scoring | Verified |
-| Adaptive response preview | Verified |
-
-The live adaptive response output has been tested, but automatic selection based on continuously updated attacker profiles requires further validation.
-
----
-
-## 11. Security Considerations
-
-TRAPSENSE is designed as a defensive cybersecurity demonstration project.
-
-- Uses synthetic demonstration data.
-- Does not execute commands received through HTTP requests.
-- Does not access real system files as part of its fake asset responses.
-- Captures request metadata for security analysis.
-- Uses controlled decoy behavior for monitoring suspicious interactions.
-
-For unrestricted public deployment, administrative and management endpoints should be protected with appropriate authentication, authorization, and access controls.
-
----
-
-## 12. Future Enhancements
-
-- Complete automatic profile-driven adaptive response selection.
-- Introduce additional synthetic web resources.
-- Improve attacker behavior classification.
-- Add real-time monitoring and alert notifications.
-- Enhance dashboard analytics and visualizations.
-- Introduce configurable deception strategies.
-- Improve authentication and access control.
-- Expand testing across additional attack simulation scenarios.
-
----
-
-## 13. Project Information
-
-**Project Name:** TRAPSENSE
-
-**Full Title:** Adaptive Cyber Deception with Attacker Behavior & Effectiveness Scoring
-
-**Project Domain:** Cybersecurity
-
-**Architecture:** Web-Based Client-Server Application
-
----
-
-
-
-<p align="center">
-  <strong>TRAPSENSE — Observe. Analyze. Deceive. Defend.</strong>
-</p>
+- Extended decoy service support.
+- More detailed attacker session correlation.
+- Enhanced behavioral classification rules.
+- Improved engagement scoring models.
+- Expanded adaptive response capabilities.
+- Additional dashboard analytics and visualizations.
+- Enhanced authentication and access control.
