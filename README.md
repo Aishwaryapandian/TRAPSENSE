@@ -1,238 +1,357 @@
 # TRAPSENSE
 ### Adaptive Cyber Deception with Attacker Behavior & Effectiveness Scoring
 
-TRAPSENSE is a defensive cybersecurity research framework designed to study, deploy, and evaluate active cyber deception mechanisms. Rather than relying solely on static boundary defenses, TRAPSENSE investigates how dynamic, adaptive deception topologies—such as emulated bait services, deceptive tokens, and responsive decoy environments—can detect unauthorized network exploration, characterize threat actor behaviors, and quantify deception effectiveness.
+**TRAPSENSE** is a defensive cybersecurity research project that implements an adaptive HTTP honeypot to observe suspicious web requests, analyze attacker behavior, and evaluate interaction activity through a rule-based scoring mechanism.
+
+The system provides a controlled decoy web service that captures incoming HTTP interactions, stores request information, classifies suspicious behavior, and generates attacker engagement scores. A React-based monitoring dashboard allows users to view interaction logs, behavioral profiles, scoring results, and adaptive deception responses.
 
 ---
 
-## Architecture Overview
+## Project Overview
 
-```mermaid
-graph TD
-    Attacker[Adversary / Threat Actor] -->|Probes / Interacts| DecoyMesh[Decoy Services & Honey-Assets]
-    Attacker -.->|Direct API Traffic| APIGateway[FastAPI Gateway /api/v1]
+Traditional security monitoring often focuses on detecting known malicious activity. TRAPSENSE explores an additional defensive approach: **cyber deception**.
 
-    subgraph Backend [TRAPSENSE Backend - FastAPI]
-        APIGateway --> Core[Core Engine & Config]
-        DecoyMesh --> Telemetry[Activity Logging & Ingestion]
-        Telemetry --> Storage[(PostgreSQL Database)]
-        Telemetry --> Analysis[Attacker Behavior Analysis]
-        Analysis --> Scoring[Effectiveness Scoring Engine]
-        Scoring --> Adaptive[Adaptive Deception Controller]
-        Adaptive -.->|Reconfigures / Mutates| DecoyMesh
-    end
+Instead of exposing real application resources, TRAPSENSE presents a controlled HTTP decoy that responds with synthetic content. Incoming requests are recorded and analyzed to identify patterns such as reconnaissance, credential discovery, and sensitive file discovery.
 
-    subgraph Frontend [TRAPSENSE Frontend - React.js]
-        DashboardUI[Monitoring Dashboard & Controls]
-        DashboardUI -->|REST API / WebSocket| APIGateway
-    end
-```
+The project uses deterministic, rule-based analysis rather than machine learning.
 
-### Modular Subsystems
+## Key Features
 
-1. **Decoy Services (`backend/app/services/decoys`)**  
-   Manages low- and medium-interaction decoys (SSH, HTTP, SMB, Database listeners) and synthetic honey-tokens.
-2. **Activity Logging (`backend/app/services/logging`)**  
-   High-fidelity event capture and sessionization of attacker interactions with decoy services.
-3. **Attacker Behavior Analysis (`backend/app/services/analysis`)**  
-   Tactical progression modeling, heuristic behavioral profiling, and MITRE ATT&CK technique mapping.
-4. **Deception Effectiveness Scoring (`backend/app/services/scoring`)**  
-   Formulates mathematical metrics evaluating dwell time expansion, engagement depth, and alert fidelity.
-5. **Adaptive Deception (`backend/app/services/adaptive`)**  
-   Closed-loop decision engine that dynamically adapts decoy configurations based on real-time behavior scores.
-6. **Persistence Layer (`backend/app/models`, `PostgreSQL`)**  
-   Relational data store for interaction telemetry, session state, decoy topology, and scoring history.
-7. **Monitoring Dashboard (`frontend/src/modules/dashboard`)**  
-   Operator visibility into active decoys, live event streams, behavioral heuristics, and effectiveness scores.
+### 1. Adaptive HTTP Decoy
+- Provides a controlled HTTP decoy service.
+- Captures incoming HTTP requests and request metadata.
+- Generates synthetic responses based on configured deception rules.
+- Supports controlled lab-mode network access.
+- Does not execute attacker-supplied commands or access real host files.
+
+### 2. Interaction Logging
+- Records individual HTTP interactions.
+- Stores source IP addresses, request methods, requested paths, response status codes, timestamps, and request metadata.
+- Uses a bounded request-body capture mechanism.
+- Persists interaction records in PostgreSQL.
+
+### 3. Attacker Behavior Analysis
+- Groups interactions by source IP address.
+- Applies deterministic, rule-based behavioral classification.
+- Identifies suspicious activity patterns, including:
+  - Reconnaissance
+  - Credential Discovery
+  - Sensitive File Discovery
+  - Repeated Probing
+  - Web Enumeration
+- Generates behavioral profiles from recorded interaction data.
+
+### 4. Attacker Engagement Scoring
+- Calculates an engagement score on a scale of 0–100.
+- Evaluates interaction characteristics using scoring components.
+- Provides an interpretation of observed activity.
+- Helps compare attacker interaction patterns.
+
+### 5. Adaptive Deception Engine
+- Uses behavioral classifications and configured rules to select synthetic responses.
+- Supports configurable deception profiles.
+- Adjusts decoy response behavior according to detected interaction patterns.
+
+### 6. Monitoring Dashboard
+- Displays decoy service status.
+- Presents recorded interaction information.
+- Displays attacker behavior profiles.
+- Shows engagement scores and analysis results.
+- Provides interfaces for decoy management and adaptive configuration.
 
 ---
 
-## Directory Structure
+## System Architecture
 
+```text
+             Incoming HTTP Requests
+                       |
+                       v
+              Adaptive HTTP Decoy
+                       |
+                       v
+              Interaction Logging
+                       |
+                       v
+                 PostgreSQL
+                       |
+                       v
+            Attacker Behavior Analysis
+                       |
+                       v
+              Rule-Based Classification
+                       |
+                       v
+             Engagement Scoring
+                       |
+                       v
+             Adaptive Response Engine
+                       |
+                       v
+              React Monitoring UI
 ```
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Backend | Python, FastAPI |
+| Frontend | React.js, Vite, JavaScript |
+| Database | PostgreSQL |
+| ORM | SQLAlchemy |
+| Data Validation | Pydantic |
+| API Communication | REST API |
+| Containerization | Docker |
+| Orchestration | Docker Compose |
+| Testing | Pytest |
+| Development Tools | Git, GitHub, VS Code |
+
+---
+
+## Database Design
+
+TRAPSENSE uses PostgreSQL for persistent storage.
+
+### 1. `decoy_interactions`
+
+Stores individual requests received by the HTTP decoy.
+
+Important information includes:
+- Interaction ID
+- Source IP address
+- HTTP method
+- Requested path
+- Response status code
+- Timestamp
+- Request metadata
+
+Each incoming request is stored as a separate interaction record.
+
+### 2. `attacker_behavior_profiles`
+
+Stores derived behavioral profiles for observed source IP addresses.
+
+The profiles are generated from recorded interaction data and include behavioral classifications and related analysis information.
+
+**Relationship:** Individual interaction records provide the underlying data used to analyze and derive attacker behavior profiles.
+
+---
+
+## Project Structure
+
+```text
 TRAPSENSE/
-├── .env.example                  # Stack-level environment variables template
-├── .gitignore                    # Git ignore specifications (Python, Node, OS, Logs)
-├── docker-compose.yml            # Multi-container orchestration (FastAPI, React, PostgreSQL)
-├── README.md                     # Project documentation and architectural overview
 │
-├── backend/                      # Python FastAPI Backend Service
-│   ├── .env.example              # Backend environment template
-│   ├── Dockerfile                # Backend containerization file
-│   ├── pyproject.toml            # Project packaging specification
-│   ├── requirements.txt          # Python dependencies
+├── backend/
 │   ├── app/
-│   │   ├── __init__.py           # Package marker
-│   │   ├── main.py               # Application entry point, lifespan, CORS, and root endpoints
-│   │   ├── core/                 # Core utilities
-│   │   │   ├── __init__.py
-│   │   │   ├── config.py         # Pydantic Settings and environment configuration
-│   │   │   ├── database.py       # SQLAlchemy async database session manager
-│   │   │   └── logging.py        # Structured logging configuration
-│   │   ├── api/                  # API routing layer
-│   │   │   ├── __init__.py
+│   │   ├── api/
 │   │   │   └── v1/
-│   │   │       ├── __init__.py
-│   │   │       ├── router.py     # Aggregates versioned routes
 │   │   │       └── endpoints/
-│   │   │           ├── __init__.py
-│   │   │           └── health.py # Service health verification endpoint
-│   │   ├── models/               # SQLAlchemy ORM declarative models
-│   │   │   └── __init__.py       # Base declarative class
-│   │   ├── schemas/              # Pydantic request and response schemas
-│   │   │   ├── __init__.py
-│   │   │   └── health.py         # HealthResponse data schema
-│   │   └── services/             # Modular business logic domain subsystems
-│   │       ├── __init__.py
-│   │       ├── decoys/           # Decoy services management
-│   │       │   └── __init__.py
-│   │       ├── logging/          # Telemetry and activity log ingestion
-│   │       │   └── __init__.py
-│   │       ├── analysis/         # Attacker behavioral analysis
-│   │       │   └── __init__.py
-│   │       ├── scoring/          # Deception effectiveness scoring engine
-│   │       │   └── __init__.py
-│   │       └── adaptive/         # Adaptive deception policy engine
-│   │           └── __init__.py
-│   └── tests/                    # Backend test suite
-│       ├── __init__.py
-│       ├── conftest.py           # Pytest test fixtures
-│       └── test_health.py        # Health and status test cases
+│   │   │           ├── adaptive.py
+│   │   │           ├── analysis.py
+│   │   │           ├── decoys.py
+│   │   │           ├── health.py
+│   │   │           └── scoring.py
+│   │   │
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   ├── database.py
+│   │   │   └── logging.py
+│   │   │
+│   │   ├── models/
+│   │   │   ├── attacker_behavior.py
+│   │   │   └── decoy_interaction.py
+│   │   │
+│   │   ├── schemas/
+│   │   └── services/
+│   │       ├── adaptive/
+│   │       ├── analysis/
+│   │       │   ├── analyzer.py
+│   │       │   └── classifier.py
+│   │       ├── decoys/
+│   │       │   ├── adaptive_engine.py
+│   │       │   ├── http_decoy.py
+│   │       │   └── manager.py
+│   │       └── scoring/
+│   │           └── scorer.py
+│   │
+│   ├── tests/
+│   ├── Dockerfile
+│   └── requirements.txt
 │
-└── frontend/                     # React.js Frontend Application
-    ├── .env.example              # Frontend environment template
-    ├── Dockerfile                # Frontend development container
-    ├── index.html                # HTML entry document
-    ├── package.json              # NPM package metadata and scripts
-    ├── vite.config.js            # Vite build tool and API proxy configuration
-    ├── public/
-    │   └── shield.svg            # Application icon
-    └── src/
-        ├── main.jsx              # React DOM render entry point
-        ├── App.jsx               # Application root shell with navigation and health monitoring
-        ├── App.css               # Application layout and component styling
-        ├── index.css             # Base reset and theme styling
-        ├── api/                  # API client layer
-        │   ├── client.js         # HTTP fetch wrapper
-        │   └── health.js         # Backend health API connector
-        ├── components/           # Reusable UI components
-        │   └── common/
-        │       ├── Header.jsx    # System header with branding and live status
-        │       └── StatusBadge.jsx # Service connectivity status badge
-        └── modules/              # Modular feature interfaces
-            ├── dashboard/        # Operational monitoring dashboard
-            ├── decoys/           # Decoy services configuration view
-            ├── logs/             # Activity and telemetry logs view
-            ├── analysis/         # Attacker behavior analysis view
-            ├── scoring/          # Effectiveness scoring metrics view
-            └── adaptive/         # Adaptive deception policy view
+├── frontend/
+│   ├── src/
+│   │   ├── api/
+│   │   ├── components/
+│   │   └── modules/
+│   │       ├── adaptive/
+│   │       ├── analysis/
+│   │       ├── dashboard/
+│   │       ├── decoys/
+│   │       └── scoring/
+│   ├── Dockerfile
+│   └── package.json
+│
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── trapsense-proxy.js
+└── README.md
 ```
 
 ---
 
-## Getting Started
+## Installation and Setup
 
 ### Prerequisites
 
-- **Python**: Version 3.11 or higher (Python 3.12+ recommended)
-- **Node.js**: Version 18.x or higher (Node 20+ LTS recommended) and npm
-- **Docker & Docker Compose** *(Optional, for containerized run)*
+- Python 3.11 or later
+- Node.js 18 or later
+- npm
+- Docker Desktop
+- Git
 
----
+### Option 1: Run with Docker Compose (Recommended)
 
-### Backend Setup
+**1. Clone the repository**
 
-1. **Navigate to the backend directory**:
-   ```bash
-   cd backend
-   ```
+```bash
+git clone https://github.com/Aishwaryapandian/TRAPSENSE.git
+cd TRAPSENSE
+```
 
-2. **Create and activate a virtual environment**:
-   - **Windows (PowerShell)**:
-     ```powershell
-     python -m venv .venv
-     .venv\Scripts\Activate.ps1
-     ```
-   - **Linux / macOS**:
-     ```bash
-     python3 -m venv .venv
-     source .venv/bin/activate
-     ```
+**2. Configure environment variables**
 
-3. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
+Windows CMD:
 
-4. **Configure environment**:
-   ```bash
-   cp .env.example .env
-   ```
+```cmd
+copy .env.example .env
+```
 
-5. **Start the backend development server**:
-   ```bash
-   uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-   ```
+Linux/macOS:
 
-   - **Interactive Swagger API Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-   - **ReDoc Documentation**: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
-   - **Health Check**: [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health)
+```bash
+cp .env.example .env
+```
 
-6. **Run Backend Tests**:
-   ```bash
-   pytest
-   ```
+Edit `.env` and configure the required PostgreSQL credentials and other environment settings.
 
----
+Never commit your private `.env` file.
 
-### Frontend Setup
-
-1. **Navigate to the frontend directory**:
-   ```bash
-   cd frontend
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Configure environment**:
-   ```bash
-   cp .env.example .env
-   ```
-
-4. **Start the frontend development server**:
-   ```bash
-   npm run dev
-   ```
-
-   - **Web Interface**: [http://localhost:5173](http://localhost:5173)
-
----
-
-### Running with Docker Compose
-
-To spin up the entire stack (FastAPI backend, React frontend, and PostgreSQL):
+**3. Start the application**
 
 ```bash
 docker compose up --build
 ```
 
+**4. Access the application**
+
+| Service | Local URL |
+|---|---|
+| Frontend Dashboard | http://localhost:5173 |
+| Backend API | http://localhost:8000 |
+| Swagger API Docs | http://localhost:8000/docs |
+| ReDoc | http://localhost:8000/redoc |
+| Health Check | http://localhost:8000/api/v1/health |
+
+The HTTP decoy lab listener uses port `8080` and the configured host-only lab network address.
+
+### Option 2: Run Backend and Frontend Separately
+
+**Backend**
+
+```cmd
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Configure the backend environment and database connection, then start:
+
+```cmd
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+**Frontend**
+
+Open another terminal:
+
+```cmd
+cd frontend
+npm install
+npm run dev
+```
+
+Access the frontend at:
+
+http://localhost:5173
+
 ---
 
-## Planned Development Roadmap
+## Testing
 
-- [ ] **Decoy Services (`app.services.decoys`)**: Implement low-interaction emulation endpoints and synthetic honeypot listeners.
-- [ ] **Activity Logging (`app.services.logging`)**: Build real-time audit logging and payload capture for decoy interactions.
-- [ ] **Behavior Analysis (`app.services.analysis`)**: Implement session tracking, interaction sequencing, and ATT&CK mapping.
-- [ ] **Effectiveness Scoring (`app.services.scoring`)**: Formulate mathematical models for attacker dwell time, deception credibility, and engagement scoring.
-- [ ] **Adaptive Deception Engine (`app.services.adaptive`)**: Build dynamic reconfiguration loops that adjust decoy placement based on threat activity.
-- [ ] **Persistence Integration (`PostgreSQL`)**: Implement SQLAlchemy declarative models and Alembic database migrations.
-- [ ] **Monitoring Dashboard UI**: Expand the React dashboard with real-time telemetry, session replays, and scoring visualizers.
+TRAPSENSE includes a Pytest test suite covering the backend functionality.
+
+Run the tests from the backend directory:
+
+```cmd
+cd backend
+pytest tests -q
+```
+
+The test suite covers:
+- HTTP decoy behavior
+- Interaction handling
+- Attacker behavior analysis
+- Adaptive deception rules
+- Scoring calculations
+- API health and endpoint behavior
 
 ---
 
-## Research Scope & Defensive Purpose
+## Security Considerations
 
-TRAPSENSE is engineered exclusively for defensive cybersecurity research, threat analysis, and deception engineering evaluation. The architecture is intentionally decoupled to allow independent empirical testing of deception models against authorized testing scenarios.
+TRAPSENSE is intended for authorized cybersecurity research and controlled laboratory demonstrations.
+
+- Run the decoy in an isolated or controlled test environment.
+- Do not expose management APIs to untrusted networks.
+- The current management API does not implement authentication and is not ready for unrestricted public deployment.
+- Use private environment variables for database credentials.
+- Avoid storing sensitive credentials or personal information in captured request metadata.
+- Configure network access and firewall restrictions before enabling lab mode.
+
+---
+
+## Future Enhancements
+
+- API authentication and role-based access control.
+- Improved request metadata redaction.
+- Additional decoy service types.
+- Advanced behavioral analytics.
+- MITRE ATT&CK mapping.
+- Real-time dashboard updates.
+- Extended reporting and visualization.
+- Secure cloud deployment.
+
+---
+
+## Project Information
+
+**Project Name:** TRAPSENSE
+
+**Title:** Adaptive Cyber Deception with Attacker Behavior & Effectiveness Scoring
+
+**Domain:** Cybersecurity – Cyber Deception and Threat Monitoring
+
+**Project Type:** Final-Year Academic Project
+
+**Approach:** Rule-Based Behavioral Analysis
+
+**Repository:** https://github.com/Aishwaryapandian/TRAPSENSE
+
+---
+
+*TRAPSENSE — Observe. Analyze. Adapt. Defend.*
+
+Developed for educational, research, and defensive cybersecurity demonstration purposes.
