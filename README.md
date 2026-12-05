@@ -388,8 +388,6 @@ For unrestricted public deployment, administrative and management endpoints shou
 
 **Project Domain:** Cybersecurity
 
-**Project Type:** Final-Year Academic Project
-
 **Architecture:** Web-Based Client-Server Application
 
 ---
