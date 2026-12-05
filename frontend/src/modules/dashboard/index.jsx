@@ -1,19 +1,21 @@
 
 import React, { useEffect, useState } from 'react';
-import { getDecoyStatus } from '../../api/decoys';
+import {
+  getDecoyStatus,
+  getDecoyInteractions,
+} from '../../api/decoys';
 
-/**
- * TRAPSENSE Monitoring Dashboard.
- * Displays backend health and live primary decoy status.
- */
 export function MonitoringDashboard({ backendInfo }) {
   const [decoyStatus, setDecoyStatus] = useState(null);
   const [decoyError, setDecoyError] = useState(false);
 
+  const [interactionCount, setInteractionCount] = useState(null);
+  const [interactionError, setInteractionError] = useState(false);
+
   useEffect(() => {
     let active = true;
 
-    const loadDecoyStatus = async () => {
+    const loadDashboardData = async () => {
       try {
         const data = await getDecoyStatus('http-decoy-primary');
 
@@ -22,15 +24,26 @@ export function MonitoringDashboard({ backendInfo }) {
           setDecoyError(false);
         }
       } catch {
+        if (active) setDecoyError(true);
+      }
+
+      try {
+        // No decoyId filter: fetch total interactions
+        // across all decoy services.
+        const data = await getDecoyInteractions({ limit: 1 });
+
         if (active) {
-          setDecoyError(true);
+          setInteractionCount(data.total);
+          setInteractionError(false);
         }
+      } catch {
+        if (active) setInteractionError(true);
       }
     };
 
-    loadDecoyStatus();
+    loadDashboardData();
 
-    const interval = setInterval(loadDecoyStatus, 10000);
+    const interval = setInterval(loadDashboardData, 10000);
 
     return () => {
       active = false;
@@ -88,8 +101,22 @@ export function MonitoringDashboard({ backendInfo }) {
           </div>
           <div className="card-foot">
             {decoyStatus
-              ? `${decoyStatus.host}:${decoyStatus.port} | ${decoyStatus.total_recorded_interactions} interactions`
+              ? `${decoyStatus.host}:${decoyStatus.port} | Local listener`
               : 'http-decoy-primary'}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-title">Total Recorded Interactions</div>
+          <div className="card-value">
+            {interactionError
+              ? 'Unavailable'
+              : interactionCount !== null
+                ? interactionCount
+                : 'Loading...'}
+          </div>
+          <div className="card-foot">
+            All decoy services | Auto-refresh every 10 seconds
           </div>
         </div>
       </div>
