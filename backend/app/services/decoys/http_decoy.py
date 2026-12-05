@@ -34,7 +34,6 @@ class HTTPDecoyServer:
     ):
         allowed_hosts = {"127.0.0.1", "localhost", "::1"}
 
-        # VirtualBox host-only access requires explicit lab mode.
         if settings.DECOY_LAB_MODE:
             allowed_hosts.add("192.168.56.1")
             if settings.DECOY_ALLOW_ALL_INTERFACES:
@@ -173,8 +172,6 @@ class HTTPDecoyServer:
     ) -> tuple[list[str], float]:
         """Analyze stored interactions and calculate the attacker's score."""
 
-        # Skip historical profiling for loopback traffic.
-        # Request capture and immediate classification remain enabled.
         if source_ip in ("127.0.0.1", "::1", "localhost"):
             logger.info(
                 "[BEHAVIOR-ANALYSIS] Skipping historical profiling "
@@ -197,9 +194,7 @@ class HTTPDecoyServer:
 
                 await session.commit()
 
-                categories = list(
-                    profile.classified_categories or []
-                )
+                categories = list(profile.classified_categories or [])
 
                 score_result = calculate_effectiveness_score(
                     total_requests=profile.total_requests,
@@ -299,6 +294,7 @@ class HTTPDecoyServer:
 
         user_agent = headers.get("user-agent")
 
+        # Read only a bounded amount of request-body data.
         body_chunks = []
         body_bytes_read = 0
         body_truncated = False
@@ -321,31 +317,49 @@ class HTTPDecoyServer:
             if not message.get("more_body", False):
                 break
 
-        raw_body = b"".join(body_chunks)
+        is_production = settings.ENVIRONMENT.lower() == "production"
+
+        # Remove sensitive headers in every environment.
+        sensitive_headers = {
+            "authorization",
+            "cookie",
+            "set-cookie",
+            "proxy-authorization",
+        }
+
+        safe_headers = {
+            key: value
+            for key, value in headers.items()
+            if key not in sensitive_headers
+        }
+
+        # Local tests/lab retain the original capture behaviour.
+        # Production never stores raw query strings or body contents.
         body_preview = None
 
-        if raw_body:
+        if not is_production and body_chunks:
             body_preview = (
-                raw_body.decode("utf-8", errors="replace")
+                b"".join(body_chunks)
+                .decode("utf-8", errors="replace")
                 .replace("\x00", "")
             )
 
+        stored_query = None if is_production else query_string
+
         request_metadata = {
-            "headers": headers,
-            "query_string": query_string,
+            "headers": safe_headers,
+            "query_string": stored_query,
             "content_type": headers.get("content-type"),
             "content_length": headers.get("content-length"),
             "body_preview": body_preview,
             "body_truncated": body_truncated,
         }
 
-        # Immediately classify the current request.
         immediate_categories = self._classify_request(
             path,
             query_string,
         )
 
-        # Preserve immediate sensitive-file detection.
         initial_result = select_adaptive_response(
             categories=immediate_categories,
             engagement_score=0.0,
@@ -364,7 +378,7 @@ class HTTPDecoyServer:
             "source_port": source_port,
             "http_method": method,
             "requested_path": path,
-            "query_params": query_string,
+            "query_params": stored_query,
             "user_agent": user_agent,
             "request_metadata": request_metadata,
             "response_status": response_status,
@@ -383,20 +397,16 @@ class HTTPDecoyServer:
             user_agent or "None",
         )
 
-        # Step 1: Persist the interaction before analysis.
         await self._persist_interaction(interaction_record)
 
-        # Step 2: Analyze this attacker's updated interaction history.
         analyzed_categories, engagement_score = (
             await self._analyze_attacker(source_ip)
         )
 
-        # Step 3: Combine historical categories with immediate detection.
         combined_categories = list(
             dict.fromkeys(immediate_categories + analyzed_categories)
         )
 
-        # Step 4: Select the live adaptive response using updated data.
         adaptive_result = select_adaptive_response(
             categories=combined_categories,
             engagement_score=engagement_score,
@@ -415,7 +425,6 @@ class HTTPDecoyServer:
 
         interaction_record["response_status"] = response_status
 
-        # Keep the stored interaction status consistent with the response.
         await self._update_persisted_response_status(
             interaction_record,
             response_status,
@@ -429,7 +438,6 @@ class HTTPDecoyServer:
             combined_categories,
         )
 
-        # Step 5: Send the selected response.
         response_bytes = json.dumps(response_body).encode("utf-8")
 
         await send({

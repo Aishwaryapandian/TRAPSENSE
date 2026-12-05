@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.database import init_db
 from app.core.logging import logger
 from app.services.decoys.manager import decoy_manager
+from app.services.decoys.http_decoy import HTTPDecoyServer
 
 
 @asynccontextmanager
@@ -24,7 +25,10 @@ async def lifespan(app: FastAPI):
     try:
         await init_db()
     except Exception as exc:
-        logger.warning("Database schema initialization deferred or failed: %s", exc)
+        logger.warning(
+            "Database schema initialization deferred or failed: %s",
+            exc,
+        )
 
     logger.info(
         "Deception subsystems registered: decoys, logging, analysis, scoring, adaptive"
@@ -43,8 +47,12 @@ async def lifespan(app: FastAPI):
 
 
 def create_application() -> FastAPI:
-    if settings.ENVIRONMENT == "production" and not settings.SESSION_SECRET:
-        raise RuntimeError("SESSION_SECRET must be configured in production.")
+    is_production = settings.ENVIRONMENT.lower() == "production"
+
+    if is_production and not settings.SESSION_SECRET:
+        raise RuntimeError(
+            "SESSION_SECRET must be configured in production."
+        )
 
     session_secret = settings.SESSION_SECRET or secrets.token_urlsafe(48)
 
@@ -53,9 +61,9 @@ def create_application() -> FastAPI:
         description=settings.DESCRIPTION,
         version=settings.VERSION,
         lifespan=lifespan,
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        docs_url=None if is_production else "/docs",
+        redoc_url=None if is_production else "/redoc",
+        openapi_url=None if is_production else "/openapi.json",
     )
 
     app.add_middleware(
@@ -64,7 +72,7 @@ def create_application() -> FastAPI:
         session_cookie="trapsense_session",
         max_age=28800,
         same_site="lax",
-        https_only=settings.ENVIRONMENT == "production",
+        https_only=is_production,
     )
 
     app.add_middleware(
@@ -75,8 +83,29 @@ def create_application() -> FastAPI:
         allow_headers=["Content-Type", "X-CSRF-Token"],
     )
 
-    app.include_router(health_router, prefix="", tags=["Root Health"])
-    app.include_router(api_router, prefix=settings.API_V1_STR)
+    app.include_router(
+        health_router,
+        prefix="",
+        tags=["Root Health"],
+    )
+
+    app.include_router(
+        api_router,
+        prefix=settings.API_V1_STR,
+    )
+
+    # Public HTTP decoy:
+    # Requests to /decoy/* are handled by the existing capture engine.
+    # It shares the backend database, analysis, scoring and adaptive logic.
+    public_decoy = HTTPDecoyServer(
+        decoy_id="http-decoy-public",
+    )
+
+    app.mount(
+        "/decoy",
+        public_decoy._create_asgi_app(),
+        name="public-http-decoy",
+    )
 
     @app.get("/", tags=["Root"])
     async def root():
@@ -85,8 +114,9 @@ def create_application() -> FastAPI:
             "title": settings.DESCRIPTION,
             "version": settings.VERSION,
             "status": "operational",
-            "docs_url": "/docs",
+            "docs_url": None if is_production else "/docs",
             "health_url": f"{settings.API_V1_STR}/health",
+            "decoy_url": "/decoy/",
         }
 
     return app
