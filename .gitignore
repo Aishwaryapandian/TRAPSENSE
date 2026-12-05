@@ -56,7 +56,7 @@ Desktop.ini
 # Database & Runtime data
 *.sqlite3
 *.db
-logs/
+/logs/
 *.log
 *.backup
 *.bak
