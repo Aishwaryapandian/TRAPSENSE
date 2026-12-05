@@ -282,15 +282,28 @@ class HTTPDecoyServer:
             except (AttributeError, UnicodeError):
                 continue
 
+        # Determine the original client IP behind the production proxy.
         source_ip = peer_ip
-        forwarded_for = headers.get("x-forwarded-for")
 
-        if peer_ip == "172.24.64.1" and forwarded_for:
-            candidate = forwarded_for.split(",")[0].strip()
+        if settings.ENVIRONMENT.lower() == "production":
+            candidate = headers.get("cf-connecting-ip", "").strip()
+
             try:
-                source_ip = str(ipaddress.ip_address(candidate))
+                if candidate:
+                    source_ip = str(ipaddress.ip_address(candidate))
             except ValueError:
                 source_ip = peer_ip
+
+        else:
+            forwarded_for = headers.get("x-forwarded-for")
+
+            if peer_ip == "172.24.64.1" and forwarded_for:
+                candidate = forwarded_for.split(",")[0].strip()
+
+                try:
+                    source_ip = str(ipaddress.ip_address(candidate))
+                except ValueError:
+                    source_ip = peer_ip
 
         user_agent = headers.get("user-agent")
 
