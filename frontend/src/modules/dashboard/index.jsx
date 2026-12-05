@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  getDecoyStatus,
+  getPublicDecoyStatus,
   getDecoyInteractions,
 } from '../../api/decoys';
 
@@ -17,14 +17,16 @@ export function MonitoringDashboard({ backendInfo }) {
 
     const loadDashboardData = async () => {
       try {
-        const data = await getDecoyStatus('http-decoy-primary');
+        const data = await getPublicDecoyStatus();
 
         if (active) {
           setDecoyStatus(data);
           setDecoyError(false);
         }
       } catch {
-        if (active) setDecoyError(true);
+        if (active) {
+          setDecoyError(true);
+        }
       }
 
       try {
@@ -36,7 +38,9 @@ export function MonitoringDashboard({ backendInfo }) {
           setInteractionError(false);
         }
       } catch {
-        if (active) setInteractionError(true);
+        if (active) {
+          setInteractionError(true);
+        }
       }
     };
 
@@ -88,7 +92,7 @@ export function MonitoringDashboard({ backendInfo }) {
         </div>
 
         <div className="card">
-          <div className="card-title">Primary HTTP Decoy Status</div>
+          <div className="card-title">Public HTTP Decoy Status</div>
 
           <div className="card-value">
             {decoyError
@@ -96,18 +100,25 @@ export function MonitoringDashboard({ backendInfo }) {
               : decoyStatus
                 ? decoyRunning
                   ? 'Running'
-                  : 'Stopped'
+                  : 'Unavailable'
                 : 'Checking...'}
           </div>
 
           <div className="card-foot">
             {decoyStatus
-              ? `${decoyStatus.host}:${decoyStatus.port} | Local listener`
-              : 'http-decoy-primary'}
+              ? `${decoyStatus.public_url} | Public endpoint`
+              : 'http-decoy-public'}
           </div>
 
           <div className="card-foot">
-            Total Recorded Interactions:{' '}
+            Public Decoy Interactions:{' '}
+            {decoyStatus
+              ? decoyStatus.total_recorded_interactions
+              : 'Loading...'}
+          </div>
+
+          <div className="card-foot">
+            Total Recorded Interactions (All Decoys):{' '}
             {interactionError
               ? 'Unavailable'
               : interactionCount !== null
@@ -116,7 +127,7 @@ export function MonitoringDashboard({ backendInfo }) {
           </div>
 
           <div className="card-foot">
-            All decoy services | Auto-refresh every 10 seconds
+            Auto-refresh every 10 seconds
           </div>
         </div>
       </div>

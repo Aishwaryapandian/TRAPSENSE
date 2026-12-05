@@ -9,6 +9,10 @@ export async function getDecoyStatus(decoyId) {
   return apiClient(`/api/v1/decoys/status${query}`);
 }
 
+export async function getPublicDecoyStatus() {
+  return apiClient('/api/v1/decoys/public-status');
+}
+
 export async function getDecoyInteractions(params = {}) {
   const queryParams = new URLSearchParams();
 

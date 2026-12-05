@@ -1,10 +1,12 @@
+
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class DecoyInteractionRead(BaseModel):
-    """Schema for serialized recorded decoy interactions."""
+    """Schema for serialized decoy interactions."""
 
     id: int
     decoy_id: str
@@ -22,7 +24,7 @@ class DecoyInteractionRead(BaseModel):
 
 
 class DecoyInteractionListResponse(BaseModel):
-    """Paginated list of recorded decoy interactions."""
+    """Paginated history of recorded decoy interactions."""
 
     total: int
     items: List[DecoyInteractionRead]
@@ -31,18 +33,39 @@ class DecoyInteractionListResponse(BaseModel):
 
 
 class DecoyStartRequest(BaseModel):
-    """Configuration payload for launching the local HTTP decoy."""
+    """Configuration for launching the local HTTP decoy."""
 
-    host: str = Field(default="127.0.0.1", description="Local-only binding address (must be 127.0.0.1 or localhost)")
-    port: int = Field(default=8080, ge=1024, le=65535, description="Port for the decoy listener")
-    decoy_id: str = Field(default="http-decoy-primary", description="Identifier tag for the decoy instance")
+    host: str = Field(
+        default="127.0.0.1",
+        description="Local-only binding address",
+    )
+    port: int = Field(
+        default=8080,
+        ge=1024,
+        le=65535,
+        description="Port for the decoy listener",
+    )
+    decoy_id: str = Field(
+        default="http-decoy-primary",
+        description="Identifier tag for the decoy instance",
+    )
 
 
 class DecoyStatusResponse(BaseModel):
-    """Runtime status of the decoy service."""
+    """Runtime status of the local decoy service."""
 
     decoy_id: str
     host: str
     port: int
     is_running: bool
     total_recorded_interactions: int
+
+
+class PublicDecoyStatusResponse(BaseModel):
+    """Status of the publicly mounted HTTP decoy."""
+
+    decoy_id: str
+    public_url: str
+    is_running: bool
+    total_recorded_interactions: int
+    deployment_type: str = "ASGI mounted public endpoint"

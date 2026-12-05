@@ -95,11 +95,14 @@ def create_application() -> FastAPI:
     )
 
     # Public HTTP decoy:
-    # Requests to /decoy/* are handled by the existing capture engine.
+    # Requests to /decoy/* use the existing capture engine.
     # It shares the backend database, analysis, scoring and adaptive logic.
     public_decoy = HTTPDecoyServer(
         decoy_id="http-decoy-public",
     )
+
+    # Make the public decoy available to the status monitoring API.
+    app.state.public_decoy = public_decoy
 
     app.mount(
         "/decoy",
