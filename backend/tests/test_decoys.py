@@ -65,7 +65,8 @@ async def test_decoy_interaction_capture():
                 },
             )
             assert get_resp.status_code == 200
-            assert get_resp.json()["status"] == "ok"
+            assert get_resp.json()["status"] == "success"
+            assert get_resp.json()["asset"] == "fake_admin_dashboard"
             assert "server" in get_resp.headers
 
             post_payload = {
@@ -78,7 +79,8 @@ async def test_decoy_interaction_capture():
                 headers={"User-Agent": "AttackerClient/2.4"},
             )
             assert post_resp.status_code == 200
-            assert post_resp.json()["status"] == "ok"
+            assert post_resp.json()["status"] == "success"
+            assert post_resp.json()["asset"] == "fake_login_portal"
 
         await asyncio.sleep(0.1)
 

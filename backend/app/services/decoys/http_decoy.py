@@ -16,6 +16,7 @@ from app.models.decoy_interaction import DecoyInteraction
 from app.models.attacker_behavior import AttackerBehaviorProfile
 from app.services.analysis.analyzer import behavior_analyzer
 from app.services.decoys.adaptive_engine import select_adaptive_response
+from app.services.decoys.dynamic_fake_assets import build_dynamic_fake_response
 from app.services.scoring.scorer import calculate_effectiveness_score
 
 
@@ -430,16 +431,29 @@ class HTTPDecoyServer:
             engagement_score=engagement_score,
         )
 
-        if adaptive_result["response_profile"] == "default":
-            response_body = self.response_body
-        else:
-            response_body = adaptive_result["response_body"]
+        # Select a synthetic asset based on the requested URL path.
+        dynamic_result = build_dynamic_fake_response(path)
 
-        response_status = (
-            404
-            if adaptive_result["response_profile"] == "resource_not_found"
-            else self.response_status
-        )
+        if dynamic_result["asset"] != "generic_fake_resource":
+            response_body = dynamic_result
+            response_status = 200
+
+            logger.info(
+                "[DYNAMIC-FAKE-ASSET] asset=%s path=%s",
+                dynamic_result["asset"],
+                path,
+            )
+        else:
+            if adaptive_result["response_profile"] == "default":
+                response_body = self.response_body
+            else:
+                response_body = adaptive_result["response_body"]
+
+            response_status = (
+                404
+                if adaptive_result["response_profile"] == "resource_not_found"
+                else self.response_status
+            )
 
         interaction_record["response_status"] = response_status
 
