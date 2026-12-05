@@ -71,7 +71,7 @@ def create_application() -> FastAPI:
         secret_key=session_secret,
         session_cookie="trapsense_session",
         max_age=28800,
-        same_site="lax",
+        same_site="none" if is_production else "lax",
         https_only=is_production,
     )
 
