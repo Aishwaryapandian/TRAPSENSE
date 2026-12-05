@@ -21,6 +21,31 @@ A web-based dashboard provides centralized visibility into captured interactions
 | API Documentation | https://trapsense-backend.onrender.com/docs |
 | Health Check | https://trapsense-backend.onrender.com/api/v1/health |
 
+## Dashboard Preview
+
+### Admin Login 
+
+<img src="Screenshot%202026-12-06%20023117.png" width="750" alt="System Monitoring Dashboard"/>
+
+### System Monitoring Dashboard
+
+<img src="Screenshot%202026-12-06%20023157.png" width="750" alt="Decoy Services and Activity Logging"/>
+
+### Decoy Services and Activity Logging
+
+<img src="Screenshot%202026-12-06%20023241.png" width="750" alt="Attacker Behavior Analysis"/>
+
+### Attacker Behavior Analysis
+
+<img src="Screenshot%202026-12-06%20023317.png" width="750" alt="Engagement Scoring"/>
+
+### Engagement Scoring
+
+<img src="Screenshot%202026-12-06%20023402.png" width="750" alt="Adaptive Deception"/>
+
+### Adaptive Deception
+
+<img src="Screenshot%202026-12-06%20023443.png" width="750" alt="Additional Dashboard View"/>
 **Deployment:** Render
 
 The application uses a deployed frontend and backend with PostgreSQL persistence.
