@@ -68,7 +68,7 @@ def get_session_maker() -> Optional[async_sessionmaker[AsyncSession]]:
 async def _migrate_sqlite_attacker_profiles(
     engine: AsyncEngine,
 ) -> None:
-    """Rebuild SQLite profile table for per-decoy profiles."""
+    """Rebuild SQLite profiles and remove legacy placeholder profiles."""
 
     from app.models.attacker_behavior import AttackerBehaviorProfile
 
@@ -129,8 +129,20 @@ async def _migrate_sqlite_attacker_profiles(
         )
 
         if not needs_rebuild:
+            result = await conn.execute(
+                text(
+                    """
+                    DELETE FROM attacker_behavior_profiles
+                    WHERE decoy_id = 'legacy-mixed'
+                       OR decoy_id IS NULL
+                       OR decoy_id = ''
+                    """
+                )
+            )
+
             logger.info(
-                "SQLite attacker profile schema is already up to date."
+                "SQLite legacy profiles removed: %s",
+                result.rowcount,
             )
             return
 
@@ -173,54 +185,52 @@ async def _migrate_sqlite_attacker_profiles(
                 if column in old_columns
             ]
 
-            if (
-                "decoy_id" in new_columns
-                and "decoy_id" not in old_columns
-            ):
-                insert_columns.append("decoy_id")
+            if "decoy_id" in insert_columns:
+                valid_rows = [
+                    row for row in old_rows
+                    if row.get("decoy_id")
+                    and row["decoy_id"] != "legacy-mixed"
+                ]
 
-            quoted_columns = ", ".join(
-                f'"{column}"' for column in insert_columns
-            )
-            placeholders = ", ".join(
-                f":{column}" for column in insert_columns
-            )
-
-            insert_statement = text(
-                f"""
-                INSERT INTO {table_name}
-                ({quoted_columns})
-                VALUES ({placeholders})
-                """
-            )
-
-            restored_rows = []
-
-            for old_row in old_rows:
-                restored_row = {
-                    column: old_row[column]
-                    for column in insert_columns
-                    if column in old_row
-                }
-
-                if "decoy_id" in insert_columns:
-                    restored_row.setdefault(
-                        "decoy_id",
-                        "legacy-mixed",
+                if valid_rows:
+                    quoted_columns = ", ".join(
+                        f'"{column}"' for column in insert_columns
+                    )
+                    placeholders = ", ".join(
+                        f":{column}" for column in insert_columns
                     )
 
-                restored_rows.append(restored_row)
+                    insert_statement = text(
+                        f"""
+                        INSERT INTO {table_name}
+                        ({quoted_columns})
+                        VALUES ({placeholders})
+                        """
+                    )
 
-            await conn.execute(
-                insert_statement,
-                restored_rows,
+                    restored_rows = [
+                        {
+                            column: row[column]
+                            for column in insert_columns
+                        }
+                        for row in valid_rows
+                    ]
+
+                    await conn.execute(
+                        insert_statement,
+                        restored_rows,
+                    )
+
+                skipped = len(old_rows) - len(valid_rows)
+
+            else:
+                skipped = len(old_rows)
+
+            logger.info(
+                "SQLite migration preserved valid profiles and "
+                "skipped %s profiles without a valid decoy ID.",
+                skipped,
             )
-
-        logger.info(
-            "SQLite attacker profile migration completed. "
-            "Existing records preserved: %s",
-            len(old_rows),
-        )
 
 
 async def _migrate_postgresql_attacker_profiles(
@@ -239,7 +249,33 @@ async def _migrate_postgresql_attacker_profiles(
             )
         )
 
-        # Remove the old IP-only unique constraint.
+        # Remove the default so new profiles must provide a real decoy ID.
+        await conn.execute(
+            text(
+                """
+                ALTER TABLE attacker_behavior_profiles
+                ALTER COLUMN decoy_id DROP DEFAULT
+                """
+            )
+        )
+
+        # Remove old placeholder profiles.
+        result = await conn.execute(
+            text(
+                """
+                DELETE FROM attacker_behavior_profiles
+                WHERE decoy_id = 'legacy-mixed'
+                   OR decoy_id IS NULL
+                   OR decoy_id = ''
+                """
+            )
+        )
+
+        logger.info(
+            "PostgreSQL legacy profiles removed: %s",
+            result.rowcount,
+        )
+
         await conn.execute(
             text(
                 """
@@ -250,7 +286,6 @@ async def _migrate_postgresql_attacker_profiles(
             )
         )
 
-        # Remove the old standalone unique index.
         await conn.execute(
             text(
                 """
@@ -260,7 +295,6 @@ async def _migrate_postgresql_attacker_profiles(
             )
         )
 
-        # Add the new composite unique constraint.
         await conn.execute(
             text(
                 """
